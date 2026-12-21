@@ -1,0 +1,59 @@
+{
+  "note": "Author's Windows laptop, 18 Dec 2026, final Milestone 1 code (group commit v2). Transcribed from the console output. Median of 3 alternating rounds, 3 s each; steps/s as printed (rounded).",
+  "median": [
+    {
+      "sync": "always",
+      "group_commit": false,
+      "concurrency": 1,
+      "steps_per_sec": 32,
+      "p50_ms": 28.33,
+      "p99_ms": 46.92,
+      "records_per_fsync": 1.0
+    },
+    {
+      "sync": "always",
+      "group_commit": false,
+      "concurrency": 8,
+      "steps_per_sec": 39,
+      "p50_ms": 210.18,
+      "p99_ms": 363.53,
+      "records_per_fsync": 1.2
+    },
+    {
+      "sync": "always",
+      "group_commit": true,
+      "concurrency": 1,
+      "steps_per_sec": 32,
+      "p50_ms": 22.51,
+      "p99_ms": 131.56,
+      "records_per_fsync": 1.0
+    },
+    {
+      "sync": "always",
+      "group_commit": true,
+      "concurrency": 8,
+      "steps_per_sec": 155,
+      "p50_ms": 65.9,
+      "p99_ms": 89.59,
+      "records_per_fsync": 4.2
+    },
+    {
+      "sync": "none",
+      "group_commit": true,
+      "concurrency": 1,
+      "steps_per_sec": 4961,
+      "p50_ms": 0.0,
+      "p99_ms": 7.79,
+      "records_per_fsync": null
+    },
+    {
+      "sync": "none",
+      "group_commit": true,
+      "concurrency": 8,
+      "steps_per_sec": 4150,
+      "p50_ms": 1.1,
+      "p99_ms": 10.17,
+      "records_per_fsync": null
+    }
+  ]
+}

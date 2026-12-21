@@ -1,0 +1,9 @@
+{
+  "note": "Measured on the author's Windows laptop, 18 Dec 2026, with the Milestone 1 code (one fsync per write).",
+  "results": [
+    {"sync": "always", "concurrency": 1, "steps": 3200, "steps_per_sec": 24.171209651185734, "p50_ms": 28.667, "p99_ms": 284.955},
+    {"sync": "always", "concurrency": 8, "steps": 3200, "steps_per_sec": 18.89866659701878, "p50_ms": 379.711, "p99_ms": 1486.078},
+    {"sync": "none", "concurrency": 1, "steps": 3200, "steps_per_sec": 4806.323198800342, "p50_ms": 0, "p99_ms": 5.546},
+    {"sync": "none", "concurrency": 8, "steps": 3200, "steps_per_sec": 9677.746173887928, "p50_ms": 0.563, "p99_ms": 3.188}
+  ]
+}

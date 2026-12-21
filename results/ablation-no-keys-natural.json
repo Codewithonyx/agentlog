@@ -1,0 +1,33 @@
+{
+  "config": {
+    "Runs": 1000,
+    "Workers": 4,
+    "Concurrency": 4,
+    "KillEveryMs": 100,
+    "ServerKillEveryMs": 0,
+    "CrashWindowMs": 0,
+    "NoIdempotency": true,
+    "Sync": "always",
+    "SyncDelayMs": 0,
+    "Seed": 2
+  },
+  "seconds": 6.57994312,
+  "worker_kills": 61,
+  "server_kills": 0,
+  "completed": 1000,
+  "failed": 0,
+  "unfinished": 0,
+  "result_mismatches": 0,
+  "claims": 2837,
+  "claims_per_run": 2.837,
+  "reference_claims_per_run": 2,
+  "effects": {
+    "calls": 2001,
+    "performed": 2001,
+    "deduplicated": 0,
+    "duplicates": 1,
+    "runs_affected": 1
+  },
+  "expected_effects": 2000,
+  "pass": false
+}

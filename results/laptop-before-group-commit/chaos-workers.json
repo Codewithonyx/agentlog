@@ -1,0 +1,17 @@
+{
+  "note": "Measured on the author's Windows laptop, 18 Dec 2026, with the Milestone 1 code (one fsync per write, heartbeats synced). Kept as evidence of the stall that led to group commit.",
+  "config": {"Runs": 300, "Workers": 4, "Concurrency": 4, "KillEveryMs": 100, "ServerKillEveryMs": 0, "CrashWindowMs": 30, "NoIdempotency": false, "Sync": "always", "Seed": 1},
+  "seconds": 180.3300759,
+  "worker_kills": 1098,
+  "server_kills": 0,
+  "completed": 170,
+  "failed": 0,
+  "unfinished": 130,
+  "result_mismatches": 0,
+  "claims": 4419,
+  "claims_per_run": 14.73,
+  "reference_claims_per_run": 2,
+  "effects": {"calls": 609, "performed": 600, "deduplicated": 9, "duplicates": 0, "runs_affected": 0},
+  "expected_effects": 600,
+  "pass": false
+}

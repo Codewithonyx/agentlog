@@ -1,0 +1,11 @@
+{
+  "path": "/tmp/fp/probe.dat",
+  "write_p50_ms": 0,
+  "write_p99_ms": 0.002,
+  "fsync_p50_ms": 0.066,
+  "fsync_p99_ms": 0.125,
+  "write_during_fsync_p50_ms": 0.003,
+  "fsync_in_probe_p50_ms": 0.183,
+  "writes_wait_for_fsync": false,
+  "verdict": "fsync is under 1 ms here, too fast to tell whether writes wait for it"
+}

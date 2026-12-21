@@ -1,0 +1,71 @@
+{
+  "note": "Author's Windows laptop, 18 Dec 2026, group commit v1 (callers write the file directly, fsync shared).",
+  "results": [
+    {
+      "sync": "always",
+      "group_commit": false,
+      "concurrency": 1,
+      "steps": 3200,
+      "steps_per_sec": 41.244557832149745,
+      "p50_ms": 22.256,
+      "p99_ms": 53.115,
+      "records_written": 3317,
+      "fsyncs": 3248
+    },
+    {
+      "sync": "always",
+      "group_commit": false,
+      "concurrency": 8,
+      "steps": 3200,
+      "steps_per_sec": 49.059797045690765,
+      "p50_ms": 143.847,
+      "p99_ms": 300.783,
+      "records_written": 3759,
+      "fsyncs": 3248
+    },
+    {
+      "sync": "always",
+      "group_commit": true,
+      "concurrency": 1,
+      "steps": 3200,
+      "steps_per_sec": 26.908994699038203,
+      "p50_ms": 28.604,
+      "p99_ms": 285.276,
+      "records_written": 3355,
+      "fsyncs": 3248
+    },
+    {
+      "sync": "always",
+      "group_commit": true,
+      "concurrency": 8,
+      "steps": 3200,
+      "steps_per_sec": 30.55426474130915,
+      "p50_ms": 247.45,
+      "p99_ms": 1336.14,
+      "records_written": 4060,
+      "fsyncs": 2824
+    },
+    {
+      "sync": "none",
+      "group_commit": true,
+      "concurrency": 1,
+      "steps": 3200,
+      "steps_per_sec": 4750.846318732499,
+      "p50_ms": 0,
+      "p99_ms": 2.408,
+      "records_written": 3248,
+      "fsyncs": 0
+    },
+    {
+      "sync": "none",
+      "group_commit": true,
+      "concurrency": 8,
+      "steps": 3200,
+      "steps_per_sec": 7880.298269289493,
+      "p50_ms": 0.701,
+      "p99_ms": 4.255,
+      "records_written": 3248,
+      "fsyncs": 0
+    }
+  ]
+}

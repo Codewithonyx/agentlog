@@ -1,0 +1,11 @@
+{
+  "note": "Author's Windows laptop, 18 Dec 2026, final Milestone 1 code (group commit v2). Transcribed from the console output.",
+  "write_p50_ms": 0.0,
+  "write_p99_ms": 0.0,
+  "fsync_p50_ms": 31.894,
+  "fsync_p99_ms": 64.472,
+  "write_during_fsync_p50_ms": 28.428,
+  "fsync_in_probe_p50_ms": 31.37,
+  "writes_wait_for_fsync": true,
+  "verdict": "writes WAIT for an fsync in progress (28.4 ms vs 0.00 ms normally): only one writer should touch the file"
+}

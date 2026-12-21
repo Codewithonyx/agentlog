@@ -1,0 +1,34 @@
+{
+  "note": "Author's Windows laptop, 18 Dec 2026, group commit v1.",
+  "config": {
+    "Runs": 300,
+    "Workers": 4,
+    "Concurrency": 4,
+    "KillEveryMs": 100,
+    "ServerKillEveryMs": 0,
+    "CrashWindowMs": 30,
+    "NoIdempotency": false,
+    "Sync": "always",
+    "SyncDelayMs": 0,
+    "Seed": 1
+  },
+  "seconds": 256.9677302,
+  "worker_kills": 1653,
+  "server_kills": 0,
+  "completed": 164,
+  "failed": 0,
+  "unfinished": 136,
+  "result_mismatches": 0,
+  "claims": 6546,
+  "claims_per_run": 21.82,
+  "reference_claims_per_run": 2,
+  "effects": {
+    "calls": 600,
+    "performed": 598,
+    "deduplicated": 2,
+    "duplicates": 0,
+    "runs_affected": 0
+  },
+  "expected_effects": 600,
+  "pass": false
+}

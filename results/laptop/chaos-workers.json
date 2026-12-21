@@ -1,0 +1,34 @@
+{
+  "note": "Author's Windows laptop, 18 Dec 2026, final Milestone 1 code (group commit v2). Transcribed from the console output.",
+  "config": {
+    "Runs": 300,
+    "Workers": 4,
+    "Concurrency": 4,
+    "KillEveryMs": 100,
+    "ServerKillEveryMs": 0,
+    "CrashWindowMs": 30,
+    "NoIdempotency": false,
+    "Sync": "always",
+    "SyncDelayMs": 0,
+    "Seed": 1
+  },
+  "seconds": 47.905107,
+  "worker_kills": 222,
+  "server_kills": 0,
+  "completed": 300,
+  "failed": 0,
+  "unfinished": 0,
+  "result_mismatches": 0,
+  "claims": 1287,
+  "claims_per_run": 4.29,
+  "reference_claims_per_run": 2,
+  "effects": {
+    "calls": 628,
+    "performed": 600,
+    "deduplicated": 28,
+    "duplicates": 0,
+    "runs_affected": 0
+  },
+  "expected_effects": 600,
+  "pass": true
+}

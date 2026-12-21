@@ -9,6 +9,7 @@ The project asks one question: **what does it cost to guarantee that an agent's 
 | Milestone | What | State |
 | --- | --- | --- |
 | 1 | Single-node history server with its own write-ahead log, group commit, workflow SDK, workers, chaos testing | **Done** |
+| 1.5 | Study: what does a crash cost an LLM agent, with and without agentlog? | Harness done and validated; real-model run on a T4 pending |
 | 2 | Replicate the history log with Raft | Next |
 | 3 | Deterministic simulation testing of the cluster | Planned |
 | 4 | Real-process fault tests with a linearizability checker | Planned |
@@ -32,6 +33,38 @@ The project asks one question: **what does it cost to guarantee that an agent's 
 - **Determinism check.** If replayed code asks for a different step than the one recorded at that position, the run fails loudly instead of silently diverging.
 - **No dependencies.** Standard library only. The log format is `[length][crc32c][payload]`; a torn final record from a crash mid-write is detected and cut off on restart.
 - **Group commit.** Requests only append to an in-memory buffer; one flusher at a time writes everything buffered and fsyncs, so requests that arrive during a flush share the next one. Every reply still waits until what it depends on is on disk.
+
+## Milestone 1.5: what does a crash cost an LLM agent?
+
+Durable execution is usually sold on correctness. For LLM agents there is a second question: **how much model compute does a crash waste, and what does a customer end up receiving?** LLM steps are slow, cost money, and give a different answer each time they are generated, so re-running an agent after a crash is not free and not even repeatable.
+
+The study (`agentlog study`, `internal/study`) runs the same support agent under the same random worker kills in three modes:
+
+| mode | step results recorded | stable idempotency keys | what it represents |
+| --- | --- | --- | --- |
+| `agentlog` | yes | yes | this project |
+| `keys-only` | no | yes | a common half-measure: dedupe side effects, rerun the agent |
+| `naive` | no | no | an agent loop that is simply restarted |
+
+The agent thinks about the case for N LLM steps, decides on a refund (sampled, temperature 0.8), drafts a reply, emails the customer, refunds if it said yes, and writes a summary. Every LLM request goes through a counting proxy that keeps counting after the requesting agent dies (a real server keeps generating); every side effect is logged, and customers are judged only on what they actually received (`study.Judge`, unit-tested).
+
+**Harness validation with a fake LLM** (25 ms per token, 48 runs per cell, 4 think steps; `results/study-fake-llm/`). These numbers check the pipeline, not a model:
+
+| Kill rate | Mode | Tokens per run vs no crashes | Time for 48 runs | Customers affected |
+| --- | --- | ---: | ---: | ---: |
+| every ~2 s | agentlog | 1.27x | 31 s | 0 |
+| | keys-only | 1.75x | 39 s | 1 |
+| | naive | 1.88x | 52 s | 5 |
+| every ~1 s | agentlog | **1.36x** | **32 s** | **0** |
+| | keys-only | 2.17x | 88 s | 0 |
+| | naive | 2.19x | 87 s | 3 |
+
+Two early observations, to be checked on the real model:
+
+- **Recording saves more the longer the agent works before acting.** With no think steps the gap at the same crash rate was about half as large (1.38x vs 1.68x).
+- **A floor no step-level log removes:** in every mode, 25 to 30% of the tokens under crashes were generated for agents already dead, i.e. the step in flight. Recovering partially generated steps (or reusing their KV cache) is the obvious next question, and it connects this project to the inference engine.
+
+**The real run:** `notebooks/crash_cost_study.ipynb` serves Qwen3-0.6B with [mini-inference-engine](https://github.com/Codewithonyx/mini-inference-engine) on a Colab T4, calibrates crash rates to the measured agent run time, and runs all three modes (about an hour).
 
 ## Results (Milestone 1)
 
@@ -99,7 +132,7 @@ Group commit matters more the slower the disk: 1.6x here, 3.8x on the 29 ms mode
 Needs Go 1.22+ (on Windows: `winget install GoLang.Go`).
 
 ```bash
-go test ./...                       # 23 tests: torn writes, group commit, fencing, leases, replay, timers, signals
+go test ./...                       # 25 tests: torn writes, group commit, fencing, leases, replay, timers, signals
 go build -o agentlog ./cmd/agentlog             # on Windows: go build -o agentlog.exe ./cmd/agentlog
 
 ./agentlog probe                                                        # does this disk make writes wait for a flush?
@@ -108,6 +141,8 @@ go build -o agentlog ./cmd/agentlog             # on Windows: go build -o agentl
 ./agentlog chaos --runs 300 --kill-every 100ms --no-idempotency         # ablation (expected to fail)
 ./agentlog bench                                                        # durability cost per step, ~1 min
 ./agentlog bench --sync-delay 29ms                                      # same, on a modelled slow disk
+./agentlog study                                                        # crash-cost study with a built-in fake LLM, ~6 min
+./agentlog study --llm http://127.0.0.1:8000                            # same against a real /v1/completions server
 ```
 
 `agentlog server` and `agentlog worker` run the pieces on their own; see `cmd/agentlog/main.go`.
@@ -120,6 +155,11 @@ internal/server    history server: commands logged, then applied; leases, epochs
 workflow           SDK: Step, Sleep, WaitSignal, replay, idempotency keys, nondeterminism check
 worker             claims runs, executes them, heartbeats
 examples/agent     demo support agent: LLM calls, tool lookup, human approval, email, refund
+examples/llmagent  the study's agent: think, decide, draft, email, refund, summarise, all with a real LLM
+internal/study     crash-cost study: three modes, counting LLM proxy, judging what customers received
+internal/llm       client for OpenAI-style /v1/completions (e.g. mini-inference-engine)
+internal/procs     child processes and local services shared by chaos and study
+notebooks/         Colab notebook that runs the study on a real model
 internal/chaos     multi-process chaos test against a crash-free reference
 internal/bench     per-step durability benchmark (timed, alternating rounds)
 internal/probe     disk probe: write and fsync latency, do writes wait for a flush

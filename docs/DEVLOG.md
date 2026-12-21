@@ -2,6 +2,14 @@
 
 Newest first.
 
+## 2026-12-21: crash-cost study harness
+
+- Built `agentlog study`: three modes (agentlog, keys-only, naive) under the same random worker kills, a support agent whose every decision comes from an LLM at temperature 0.8, a token-counting proxy, and a judge of what customers received. `NoHistory` mode added to the SDK as the baseline. Process helpers moved to `internal/procs`.
+- First sweep surprised me: with an agent whose one expensive step was the reply, agentlog saved little (1.80x vs 1.99x tokens at the highest crash rate). Crashes land mostly inside the long step, and every mode loses that. Added think steps (reasoning before acting, as real agents do): with 4, the gap opened to 1.36x vs 2.19x, and agentlog finished 48 runs in 32 s against 87 s.
+- 25 to 30% of all tokens under crashes went to agents that were already dead, in every mode: the step in flight. Step-level logging cannot save those. Worth studying next.
+- A bug in my own harness on the first try: inputs were JSON-encoded twice, so every run failed instantly with "cannot unmarshal string into Ticket". The table showed 0 of 24 done in 0 s, which made it obvious.
+- Everything above used a fake LLM to validate the pipeline. The real numbers come from the Colab run on Qwen3-0.6B.
+
 ## 2026-12-18 (late): renamed from exactly-once to agentlog
 
 - "exactly-once" named the guarantee but over-promised it: execution is at-least-once and only effects happen once, which the README itself has to explain. "agentlog" names the mechanism instead: agents whose every step lives on a log. The binary is now `agentlog`.

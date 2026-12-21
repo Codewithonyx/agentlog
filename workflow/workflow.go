@@ -52,6 +52,11 @@ type Options struct {
 	// DisableIdempotencyKeys gives every attempt a fresh random key, so
 	// receivers cannot deduplicate. Used only as an ablation.
 	DisableIdempotencyKeys bool
+	// NoHistory turns recording off: steps are not saved, and after a crash
+	// the workflow starts again from the top and re-executes every step. Used
+	// only as a baseline in the crash-cost study (what an agent loop without a
+	// durable log does). Sleep and WaitSignal are not available in this mode.
+	NoHistory bool
 }
 
 type Context struct {
@@ -65,6 +70,9 @@ type Context struct {
 }
 
 func NewContext(runID string, epoch int64, history []server.Event, now int64, b Backend, opts Options) *Context {
+	if opts.NoHistory {
+		history = nil
+	}
 	return &Context{runID: runID, epoch: epoch, history: history, now: now, backend: b, opts: opts}
 }
 
@@ -140,6 +148,12 @@ func Step[T any](c *Context, name string, fn func(a Activity) (T, error), opt ..
 			time.Sleep(o.Backoff * time.Duration(attempt))
 		}
 	}
+	if c.opts.NoHistory {
+		if err != nil {
+			return zero, &StepError{Msg: err.Error()}
+		}
+		return out, nil
+	}
 	if c.opts.BeforeRecord != nil {
 		c.opts.BeforeRecord()
 	}
@@ -166,6 +180,9 @@ func Step[T any](c *Context, name string, fn func(a Activity) (T, error), opt ..
 // Sleep is a durable timer: the run is parked and no worker holds it while it
 // waits. The server decides the wake-up time.
 func Sleep(c *Context, name string, d time.Duration) {
+	if c.opts.NoHistory {
+		panic(abort{errors.New("Sleep needs history; not available with NoHistory")})
+	}
 	seq := c.next("timer", name)
 	ev, ok := c.recorded(seq)
 	if !ok {
@@ -183,6 +200,9 @@ func Sleep(c *Context, name string, d time.Duration) {
 // WaitSignal blocks the run (durably) until a signal with this name arrives,
 // for example a human approving an action, and returns its payload.
 func WaitSignal(c *Context, name string) json.RawMessage {
+	if c.opts.NoHistory {
+		panic(abort{errors.New("WaitSignal needs history; not available with NoHistory")})
+	}
 	seq := c.next("signal", name)
 	if ev, ok := c.recorded(seq); ok {
 		return ev.Payload

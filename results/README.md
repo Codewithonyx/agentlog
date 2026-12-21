@@ -5,6 +5,7 @@ Three sets of results:
 - `laptop/`: the author's Windows laptop with the final code: probe, chaos (pass) and benchmark.
 - `laptop-before-group-commit/`: the author's Windows laptop with the original Milestone 1 code (one fsync per write). This is the run that stalled and led to group commit.
 - `laptop-group-commit-v1/`: the same laptop with the first group-commit design (requests wrote the file, fsync shared). Batched only 1.4 records per fsync on Windows, which led to v2.
+- `study-fake-llm/`: crash-cost study harness validation with the built-in fake LLM (not a model result).
 - `probe-cloud.json`: `agentlog probe` on the cloud VM (its fsync is too fast to show whether writes wait for it).
 
 Regenerate (current code):

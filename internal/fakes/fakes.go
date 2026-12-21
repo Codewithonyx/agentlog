@@ -34,6 +34,15 @@ type Effects struct {
 	calls    int
 	byKey    map[string]string          // idempotency key -> stored response
 	perRunOp map[string]map[string]bool // run|kind -> distinct keys seen
+	log      []Performed                // every effect actually carried out, in order
+}
+
+// Performed is one effect that really happened: what the customer saw.
+type Performed struct {
+	RunID string `json:"run_id"`
+	Kind  string `json:"kind"`
+	Key   string `json:"key"`
+	Body  string `json:"body"`
 }
 
 func NewEffects() *Effects {
@@ -63,6 +72,7 @@ func (e *Effects) Apply(r EffectRequest) string {
 		e.perRunOp[k] = map[string]bool{}
 	}
 	e.perRunOp[k][r.Key] = true
+	e.log = append(e.log, Performed{RunID: r.RunID, Kind: r.Kind, Key: r.Key, Body: r.Body})
 	return id
 }
 
@@ -88,6 +98,13 @@ func (e *Effects) Stats() EffectStats {
 	}
 	st.RunsAffected = len(runs)
 	return st
+}
+
+// Log returns every effect actually carried out, in order.
+func (e *Effects) Log() []Performed {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return append([]Performed(nil), e.log...)
 }
 
 func (e *Effects) Handler() http.Handler {

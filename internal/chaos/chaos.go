@@ -10,10 +10,7 @@ import (
 	"fmt"
 	"io"
 	"math/rand"
-	"net"
-	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
@@ -22,6 +19,7 @@ import (
 	"github.com/Codewithonyx/agentlog/examples/agent"
 	"github.com/Codewithonyx/agentlog/internal/client"
 	"github.com/Codewithonyx/agentlog/internal/fakes"
+	"github.com/Codewithonyx/agentlog/internal/procs"
 	"github.com/Codewithonyx/agentlog/internal/server"
 	"github.com/Codewithonyx/agentlog/internal/wal"
 	"github.com/Codewithonyx/agentlog/worker"
@@ -84,30 +82,10 @@ func inputs(n int) []agent.Input {
 func approver(i int) string { return fmt.Sprintf("reviewer-%d", i%3) }
 func runID(i int) string    { return fmt.Sprintf("run-%04d", i) }
 
-// listen starts an HTTP server on a free local port.
-func listen(h http.Handler) (string, func(), error) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return "", nil, err
-	}
-	srv := &http.Server{Handler: h}
-	go srv.Serve(ln)
-	return "http://" + ln.Addr().String(), func() { srv.Close() }, nil
-}
-
-func freePort() (string, error) {
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return "", err
-	}
-	defer ln.Close()
-	return ln.Addr().String(), nil
-}
-
 // reference runs every input once, in-process, with no faults.
 func reference(cfg Config, cooldown time.Duration) (map[string]string, float64, error) {
 	eff := fakes.NewEffects()
-	effURL, stopEff, err := listen(eff.Handler())
+	effURL, stopEff, err := procs.Listen(eff.Handler())
 	if err != nil {
 		return nil, 0, err
 	}
@@ -119,7 +97,7 @@ func reference(cfg Config, cooldown time.Duration) (map[string]string, float64, 
 		return nil, 0, err
 	}
 	defer srv.Close()
-	url, stop, err := listen(srv.Handler())
+	url, stop, err := procs.Listen(srv.Handler())
 	if err != nil {
 		return nil, 0, err
 	}
@@ -152,41 +130,6 @@ func reference(cfg Config, cooldown time.Duration) (map[string]string, float64, 
 	return nil, 0, fmt.Errorf("reference run timed out")
 }
 
-type proc struct {
-	mu   sync.Mutex
-	cmd  *exec.Cmd
-	args []string
-	log  string
-}
-
-func (p *proc) start(bin string) error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	f, err := os.OpenFile(p.log, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
-	if err != nil {
-		return err
-	}
-	cmd := exec.Command(bin, p.args...)
-	cmd.Stdout, cmd.Stderr = f, f
-	if err := cmd.Start(); err != nil {
-		f.Close()
-		return err
-	}
-	p.cmd = cmd
-	go func() { cmd.Wait(); f.Close() }()
-	return nil
-}
-
-// kill is SIGKILL on Unix and TerminateProcess on Windows: no cleanup runs.
-func (p *proc) kill() {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.cmd != nil && p.cmd.Process != nil {
-		p.cmd.Process.Kill()
-		p.cmd.Process.Wait()
-	}
-}
-
 func Run(cfg Config) (*Report, error) {
 	rep := &Report{}
 	rep.Config.Runs, rep.Config.Workers, rep.Config.Concurrency = cfg.Runs, cfg.Workers, cfg.Concurrency
@@ -212,27 +155,27 @@ func Run(cfg Config) (*Report, error) {
 	rep.ReferenceClaims = refClaims
 
 	eff := fakes.NewEffects()
-	effURL, stopEff, err := listen(eff.Handler())
+	effURL, stopEff, err := procs.Listen(eff.Handler())
 	if err != nil {
 		return nil, err
 	}
 	defer stopEff()
 
-	addr, err := freePort()
+	addr, err := procs.FreePort()
 	if err != nil {
 		return nil, err
 	}
 	serverURL := "http://" + addr
 	logPath := filepath.Join(cfg.DataDir, "chaos.log")
 	os.Remove(logPath)
-	srvProc := &proc{log: filepath.Join(cfg.DataDir, "server.out"),
-		args: []string{"server", "--addr", addr, "--log", logPath, "--sync", cfg.Sync, "--sync-delay", cfg.SyncDelay.String()}}
-	if err := srvProc.start(cfg.Bin); err != nil {
+	srvProc := &procs.Proc{Log: filepath.Join(cfg.DataDir, "server.out"),
+		Args: []string{"server", "--addr", addr, "--log", logPath, "--sync", cfg.Sync, "--sync-delay", cfg.SyncDelay.String()}}
+	if err := srvProc.Start(cfg.Bin); err != nil {
 		return nil, err
 	}
-	defer srvProc.kill()
+	defer srvProc.Kill()
 
-	workers := make([]*proc, cfg.Workers)
+	workers := make([]*procs.Proc, cfg.Workers)
 	for i := range workers {
 		args := []string{"worker", "--server", serverURL, "--effects", effURL, "--id", fmt.Sprintf("w%d", i),
 			"--concurrency", fmt.Sprint(cfg.Concurrency), "--crash-window", cfg.CrashWindow.String(),
@@ -240,14 +183,14 @@ func Run(cfg Config) (*Report, error) {
 		if cfg.NoIdempotency {
 			args = append(args, "--no-idempotency")
 		}
-		workers[i] = &proc{args: args, log: filepath.Join(cfg.DataDir, fmt.Sprintf("worker%d.out", i))}
-		if err := workers[i].start(cfg.Bin); err != nil {
+		workers[i] = &procs.Proc{Args: args, Log: filepath.Join(cfg.DataDir, fmt.Sprintf("worker%d.out", i))}
+		if err := workers[i].Start(cfg.Bin); err != nil {
 			return nil, err
 		}
 	}
 	defer func() {
 		for _, w := range workers {
-			w.kill()
+			w.Kill()
 		}
 	}()
 
@@ -290,9 +233,9 @@ func Run(cfg Config) (*Report, error) {
 			case <-time.After(wait):
 			}
 			w := workers[rng.Intn(len(workers))]
-			w.kill()
+			w.Kill()
 			workerKills.Add(1)
-			w.start(cfg.Bin)
+			w.Start(cfg.Bin)
 		}
 	}()
 	if cfg.ServerKillEvery > 0 {
@@ -306,10 +249,10 @@ func Run(cfg Config) (*Report, error) {
 				case <-time.After(cfg.ServerKillEvery):
 				}
 				serverMu.Lock()
-				srvProc.kill()
+				srvProc.Kill()
 				rep.ServerKills++
 				time.Sleep(50 * time.Millisecond)
-				srvProc.start(cfg.Bin)
+				srvProc.Start(cfg.Bin)
 				serverMu.Unlock()
 			}
 		}()

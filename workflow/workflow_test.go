@@ -3,6 +3,7 @@ package workflow_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -255,4 +256,36 @@ func typeName(v any) string {
 		return "int"
 	}
 	return "other"
+}
+
+// NoHistory is the baseline for the crash-cost study: nothing is recorded, so a
+// rerun executes every step again, with the same keys unless keys are off too.
+func TestNoHistoryReExecutesEverything(t *testing.T) {
+	for _, keysOff := range []bool{false, true} {
+		var keys []string
+		wf := func(c *workflow.Context, _ json.RawMessage) (any, error) {
+			for i := 0; i < 3; i++ {
+				workflow.Step(c, fmt.Sprintf("s%d", i), func(a workflow.Activity) (int, error) {
+					keys = append(keys, a.Key)
+					return i, nil
+				})
+			}
+			return "done", nil
+		}
+		opts := workflow.Options{NoHistory: true, DisableIdempotencyKeys: keysOff}
+		recorded := []server.Event{{Seq: 0, Type: "step", Name: "s0", Result: json.RawMessage("0")}}
+		for attempt := 0; attempt < 2; attempt++ {
+			c := workflow.NewContext("r1", 1, recorded, 0, nil, opts) // a nil backend proves nothing is recorded
+			if res := workflow.Execute(wf, c, nil); res.Outcome != workflow.Completed {
+				t.Fatalf("outcome %v: %v", res.Outcome, res.Err)
+			}
+		}
+		if len(keys) != 6 {
+			t.Fatalf("keysOff=%v: %d executions, want 6 (every step, both attempts)", keysOff, len(keys))
+		}
+		same := keys[0] == keys[3]
+		if same == keysOff {
+			t.Fatalf("keysOff=%v: first-step keys across attempts equal=%v", keysOff, same)
+		}
+	}
 }

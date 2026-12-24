@@ -217,6 +217,11 @@ func Run(cfg Config) (*Report, error) {
 
 func runCell(cfg Config, upstream, mode string, killEvery time.Duration, logf func(string, ...any)) (Cell, error) {
 	c := Cell{Mode: mode, KillEveryMs: killEvery.Milliseconds(), Runs: cfg.Runs}
+	// A dead model server makes every run fail at its first step in a fraction
+	// of a second, which would otherwise be recorded as a result. Check first.
+	if err := llmHealthy(upstream); err != nil {
+		return c, err
+	}
 	dir := filepath.Join(cfg.DataDir, fmt.Sprintf("%s-%v", mode, killEvery))
 	os.RemoveAll(dir)
 	os.MkdirAll(dir, 0o755)
@@ -362,6 +367,10 @@ func runCell(cfg Config, upstream, mode string, killEvery time.Duration, logf fu
 		}
 	}
 	px.mu.Unlock()
+	if c.Failed == c.Runs && c.LLMCalls == 0 {
+		return c, fmt.Errorf("all %d runs failed without one LLM answer: the model server stopped responding (last lines of %s):\n%s",
+			c.Runs, workers[0].Log, tail(workers[0].Log, 5))
+	}
 	if c.Completed > 0 {
 		c.TokensPerRun = float64(c.Tokens) / float64(c.Completed+c.Unfinished+c.Failed)
 	}
@@ -449,4 +458,26 @@ func Judge(log []fakes.Performed) Outcome {
 		}
 	}
 	return o
+}
+
+func llmHealthy(url string) error {
+	cl := &http.Client{Timeout: 10 * time.Second}
+	resp, err := cl.Get(url + "/health")
+	if err != nil {
+		return fmt.Errorf("model server at %s is not answering: %w", url, err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return fmt.Errorf("model server at %s answered /health with status %d", url, resp.StatusCode)
+	}
+	return nil
+}
+
+func tail(path string, n int) string {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err.Error()
+	}
+	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+	return strings.Join(lines[max(0, len(lines)-n):], "\n")
 }

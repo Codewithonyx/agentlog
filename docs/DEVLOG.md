@@ -2,6 +2,12 @@
 
 Newest first.
 
+## 2026-12-24: the crash-cost study on a real model
+
+- Ran on Qwen3-0.6B (mini-inference-engine, Colab T4). Main study completed: at 4.4 crashes per worker per run, agentlog finished 64 of 64 runs in 172 s, keys-only and naive 16 of 64 in ten minutes. Without history a run has to get through a whole run-time without a crash, and at that rate it almost never does. I had not predicted this livelock; the fake LLM ran gentler rates.
+- Customers affected: agentlog 0 everywhere, naive 4 and 9 of 64, keys-only 1. Decisions re-sampled differently in 11 to 28 runs without history.
+- The agent-length runs (0 and 8 think steps) recorded 64 of 64 failed in 0.2 s with zero LLM calls: the model server had stopped answering after the 35-minute main run, and the study wrote that down as a result instead of stopping. Added a health check before each cell, an error when every run fails without an LLM answer, and an engine restart in the notebook.
+
 ## 2026-12-24: the first Colab build failed because main.go was never committed
 
 - `stat cmd/agentlog: directory not found` on Colab. The `.gitignore` line `agentlog`, meant for the built binary, matches any file or folder with that name at any depth, so git silently skipped `cmd/agentlog/main.go`. It built on the laptop because the file was there locally; only a fresh clone showed it. Fixed by anchoring the patterns to the repo root (`/agentlog`). Lesson: test a fresh clone, not the working folder.

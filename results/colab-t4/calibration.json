@@ -1,0 +1,37 @@
+{
+  "config": {
+    "llm": "http://127.0.0.1:8000",
+    "runs_per_cell": 32,
+    "workers": 4,
+    "concurrency": 4,
+    "temperature": 0.8,
+    "draft_tokens": 96,
+    "think_steps": 4,
+    "seed": 1
+  },
+  "cells": [
+    {
+      "mode": "agentlog",
+      "kill_every_ms": 0,
+      "runs": 32,
+      "completed": 32,
+      "failed": 0,
+      "unfinished": 0,
+      "worker_kills": 0,
+      "seconds": 49.255986499,
+      "llm_calls": 224,
+      "tokens_generated": 12416,
+      "tokens_per_run": 388,
+      "tokens_for_killed_callers": 0,
+      "decisions_sampled": 32,
+      "decisions_yes": 24,
+      "runs_where_decision_was_resampled_differently": 0,
+      "emails_delivered": 32,
+      "refunds_issued": 24,
+      "duplicate_emails": 0,
+      "duplicate_refunds": 0,
+      "contradicting_runs": 0,
+      "runs_affected": 0
+    }
+  ]
+}

@@ -9,7 +9,7 @@ The project asks one question: **what does it cost to guarantee that an agent's 
 | Milestone | What | State |
 | --- | --- | --- |
 | 1 | Single-node history server with its own write-ahead log, group commit, workflow SDK, workers, chaos testing | **Done** |
-| 1.5 | Study: what does a crash cost an LLM agent, with and without agentlog? | Harness done and validated; real-model run on a T4 pending |
+| 1.5 | Study: what does a crash cost an LLM agent, with and without agentlog? | **Done on a real model** (agent-length comparison to rerun) |
 | 2 | Replicate the history log with Raft | Next |
 | 3 | Deterministic simulation testing of the cluster | Planned |
 | 4 | Real-process fault tests with a linearizability checker | Planned |
@@ -48,23 +48,37 @@ The study (`agentlog study`, `internal/study`) runs the same support agent under
 
 The agent thinks about the case for N LLM steps, decides on a refund (sampled, temperature 0.8), drafts a reply, emails the customer, refunds if it said yes, and writes a summary. Every LLM request goes through a counting proxy that keeps counting after the requesting agent dies (a real server keeps generating); every side effect is logged, and customers are judged only on what they actually received (`study.Judge`, unit-tested).
 
-**Harness validation with a fake LLM** (25 ms per token, 48 runs per cell, 4 think steps; `results/study-fake-llm/`). These numbers check the pipeline, not a model:
+### Results on a real model
 
-| Kill rate | Mode | Tokens per run vs no crashes | Time for 48 runs | Customers affected |
+Qwen3-0.6B served by [mini-inference-engine](https://github.com/Codewithonyx/mini-inference-engine) on a Colab T4, 16 agents at a time, 64 runs per cell, 4 think steps. Without crashes one run took about 25 s and 388 tokens. The crash rate is how often each worker was killed per agent-run time. Raw JSON in [`results/colab-t4/`](results/colab-t4/).
+
+![Crash cost on a real model](results/colab-t4/crash_cost.png)
+
+| Crashes per worker per run | Mode | Finished in 10 min | Tokens per finished run vs no crashes | Customers affected |
 | --- | --- | ---: | ---: | ---: |
-| every ~2 s | agentlog | 1.27x | 31 s | 0 |
-| | keys-only | 1.75x | 39 s | 1 |
-| | naive | 1.88x | 52 s | 5 |
-| every ~1 s | agentlog | **1.36x** | **32 s** | **0** |
-| | keys-only | 2.17x | 88 s | 0 |
-| | naive | 2.19x | 87 s | 3 |
+| 1.1 | agentlog | 64 of 64 | **1.22x** | **0** |
+| | keys-only | 64 of 64 | 1.73x | 1 |
+| | naive | 64 of 64 | 1.74x | 4 |
+| 2.2 | agentlog | 64 of 64 (121 s) | **1.34x** | **0** |
+| | keys-only | 64 of 64 (590 s) | 3.38x | 0 |
+| | naive | 62 of 64 | 3.60x | 9 |
+| 4.4 | agentlog | **64 of 64 (172 s)** | **2.02x** | **0** |
+| | keys-only | 16 of 64 | 34.9x | 0, few runs reached the email |
+| | naive | 16 of 64 | 35.4x | 0, few runs reached the email |
 
-Two early observations, to be checked on the real model:
+What it shows:
 
-- **Recording saves more the longer the agent works before acting.** With no think steps the gap at the same crash rate was about half as large (1.38x vs 1.68x).
-- **A floor no step-level log removes:** in every mode, 25 to 30% of the tokens under crashes were generated for agents already dead, i.e. the step in flight. Recovering partially generated steps (or reusing their KV cache) is the obvious next question, and it connects this project to the inference engine.
+- **Without recorded progress, agents stop finishing.** At the highest crash rate a run without history rarely survives a whole run-time without a crash, so it starts over again and again: keys-only and naive finished 16 of 64 runs in ten minutes, while agentlog finished all 64 in under three. That livelock is the main result.
+- **Cost.** agentlog spent 1.22x to 2.02x the crash-free tokens per finished run; the others 1.73x to 35x.
+- **Correctness.** agentlog affected no customer in any cell. naive sent duplicate emails or refunds, or emails that contradicted what happened, to 4 and 9 of 64 customers (6 % and 14 %; Wilson 95 % intervals 2.5 to 15 % and 7.6 to 25 %). keys-only removed the duplicates but not every contradiction (1 of 64).
+- **The model changes its mind.** Without history, the refund decision was sampled again after a crash and came out differently in 11 runs at the lowest crash rate and 27 to 28 at the middle one.
+- **A floor agentlog cannot remove:** 18 %, 26 % and 51 % of agentlog's tokens at the three crash rates were generated for agents already killed, i.e. the step in flight. Saving or resuming partly generated steps (perhaps by keeping their KV cache in the engine) is the next question.
 
-**The real run:** `notebooks/crash_cost_study.ipynb` serves Qwen3-0.6B with [mini-inference-engine](https://github.com/Codewithonyx/mini-inference-engine) on a Colab T4, calibrates crash rates to the measured agent run time, and runs all three modes (about an hour).
+Limits: one model, one seed, 64 runs per cell; the error counts are small and their intervals wide. The model answered "yes" to about 80 % of refund requests. The comparison with 0 and 8 think steps did not run: the model server had stopped answering by then (every run failed in 0.2 s without an LLM call). The study now checks the server before each cell and stops if every run fails, and the notebook restarts a dead engine; that part is to be rerun.
+
+Before the real run, the harness was validated with a built-in fake LLM (`results/study-fake-llm/`); the real results agree with it in direction and are larger.
+
+**Run it yourself:** `notebooks/crash_cost_study.ipynb` serves Qwen3-0.6B with mini-inference-engine on a Colab T4, calibrates crash rates to the measured agent run time, and runs all three modes (about an hour).
 
 ## Results (Milestone 1)
 

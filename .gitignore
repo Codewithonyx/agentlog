@@ -1,5 +1,6 @@
-agentlog
-agentlog.exe
-eo.exe
+# built binaries (root only: a bare "agentlog" would also hide cmd/agentlog/)
+/agentlog
+/agentlog.exe
+/eo.exe
 data/
 *.log

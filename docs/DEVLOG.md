@@ -2,6 +2,10 @@
 
 Newest first.
 
+## 2026-12-24: the first Colab build failed because main.go was never committed
+
+- `stat cmd/agentlog: directory not found` on Colab. The `.gitignore` line `agentlog`, meant for the built binary, matches any file or folder with that name at any depth, so git silently skipped `cmd/agentlog/main.go`. It built on the laptop because the file was there locally; only a fresh clone showed it. Fixed by anchoring the patterns to the repo root (`/agentlog`). Lesson: test a fresh clone, not the working folder.
+
 ## 2026-12-21: crash-cost study harness
 
 - Built `agentlog study`: three modes (agentlog, keys-only, naive) under the same random worker kills, a support agent whose every decision comes from an LLM at temperature 0.8, a token-counting proxy, and a judge of what customers received. `NoHistory` mode added to the SDK as the baseline. Process helpers moved to `internal/procs`.
